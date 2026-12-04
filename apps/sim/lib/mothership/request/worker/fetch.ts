@@ -1,4 +1,5 @@
 import { type Context, context, SpanStatusCode, trace } from '@opentelemetry/api'
+import { isLocalAgentUrl, localAgentHandler } from '@/lib/mothership/local-agent'
 import { CopilotLeg } from '@/lib/mothership/observability/trace-attribute-values'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { isActionableErrorStatus, markSpanForError } from '@/lib/mothership/request/otel'
@@ -9,6 +10,18 @@ import { traceHeaders } from '@/lib/mothership/request/worker/propagation'
 // Next.js 16 + Turbopack dev, freezing a NoOp tracer and silently dropping
 // every outbound Sim → worker span. Resolving per-call avoids the race.
 const getTracer = () => trace.getTracer('sim-copilot-http', '1.0.0')
+
+/**
+ * Read from the slot server start fills, never imported: the router reaches the tool executor
+ * and the executable tool registry, and this module sits under routes that must not.
+ */
+async function callLocalAgent(url: string, init: RequestInit): Promise<Response> {
+  const handle = localAgentHandler()
+  if (!handle) {
+    throw new Error('The local Anthropic agent is enabled but was not registered at server start')
+  }
+  return handle(url, init)
+}
 
 interface OutboundFetchOptions extends RequestInit {
   otelContext?: Context
@@ -70,11 +83,13 @@ export async function fetchWorker(
   const start = performance.now()
   try {
     const response = await context.with(activeContext, () =>
-      fetch(url, {
-        ...init,
-        method,
-        headers: mergedHeaders,
-      })
+      isLocalAgentUrl(url)
+        ? callLocalAgent(url, { ...init, method })
+        : fetch(url, {
+            ...init,
+            method,
+            headers: mergedHeaders,
+          })
     )
     const elapsedMs = performance.now() - start
     const contentLength = Number(response.headers.get('content-length') ?? 0)

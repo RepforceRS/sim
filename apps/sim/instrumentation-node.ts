@@ -417,6 +417,17 @@ export async function register() {
   const { warmRedisConnection } = await import('@/lib/core/config/redis')
   void warmRedisConnection()
 
+  // The router is registered here rather than imported by `fetchWorker`, which sits under
+  // routes that must not reach the tool executor; nothing loads while the flag is off. It
+  // precedes the receivers and the run takeover, which can call the agent as soon as they start.
+  const { isLocalAgentEnabled, registerLocalAgentHandler } = await import(
+    '@/lib/mothership/local-agent'
+  )
+  if (isLocalAgentEnabled()) {
+    const { handleLocalAgentRequest } = await import('@/lib/mothership/local-agent/router')
+    registerLocalAgentHandler(handleLocalAgentRequest)
+  }
+
   const { startSimReceivers } = await import('./lib/mothership/transport/receiver')
   await startSimReceivers()
 

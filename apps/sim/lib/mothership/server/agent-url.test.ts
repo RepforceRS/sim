@@ -16,6 +16,7 @@ await vi.hoisted(async () => {
     COPILOT_STAGING_URL: 'https://staging.mothership.test',
     COPILOT_PROD_URL: 'https://prod.mothership.test',
     COPILOT_SOURCE_ENV: undefined,
+    MOTHERSHIP_LOCAL_AGENT: undefined,
   })
 })
 
