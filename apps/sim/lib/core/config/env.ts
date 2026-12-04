@@ -172,6 +172,11 @@ export const env = createEnv({
     COPILOT_PROD_URL:                      z.string().url().optional(),            // Sim agent API URL for the production mothership environment
     COPILOT_STREAM_TTL_SECONDS:            z.number().optional(),                  // Redis TTL for copilot SSE buffer
     COPILOT_STREAM_EVENT_LIMIT:            z.number().optional(),                  // Max events retained per stream
+    /** Serves Chat from an in-process agent on the Anthropic API instead of the hosted worker. */
+    MOTHERSHIP_LOCAL_AGENT:                z.boolean().optional(),
+    MOTHERSHIP_LOCAL_AGENT_MODEL:          z.string().min(1).optional(),           // Claude model for local-agent turns (default claude-opus-5-5)
+    MOTHERSHIP_LOCAL_AGENT_EFFORT:         z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(), // Default effort for local-agent turns (default high)
+    MOTHERSHIP_LOCAL_AGENT_ANTHROPIC_WORKSPACE_ID: z.string().min(1).optional(),   // Anthropic workspace for a platform key not scoped to one (sent as anthropic-workspace-id)
 
     // Database & Storage
     REDIS_URL:                             z.string().url(),                       // Required Redis connection string (redis:// or rediss://); checked when the client is first created and at server boot

@@ -5,6 +5,7 @@ import { LRUCache } from 'lru-cache'
 import { type MothershipEnvironment, mothershipEnvironmentSchema } from '@/lib/api/contracts/user'
 import { env } from '@/lib/core/config/env'
 import { SIM_AGENT_API_URL, SIM_AGENT_API_URL_DEFAULT } from '@/lib/mothership/constants'
+import { isLocalAgentEnabled, LOCAL_AGENT_ORIGIN } from '@/lib/mothership/local-agent'
 
 export interface GetMothershipBaseURLOptions {
   userId?: string | null
@@ -61,6 +62,9 @@ export function clearSuperUserGate(): void {
 export async function getMothershipBaseURL(
   options: GetMothershipBaseURLOptions = {}
 ): Promise<string> {
+  // The in-process Anthropic agent replaces every worker environment, superuser routing included.
+  if (isLocalAgentEnabled()) return LOCAL_AGENT_ORIGIN
+
   const defaultUrl = getDefaultMothershipBaseURL(options.fallbackUrl)
 
   const { userId } = options
