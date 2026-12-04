@@ -46,6 +46,7 @@ describe.skipIf(!liveEnabled)('local agent request against the real Anthropic AP
       const turn: LocalAgentTurn = {
         streamId,
         runId: generateId(),
+        userId: generateId(),
         model: localAgentModel(),
         effort: localAgentEffort('low'),
         system: buildSystemPrompt(undefined),
