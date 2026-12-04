@@ -73,7 +73,12 @@ async function startChatTurn(
 
   const existing = getTurn(streamId)
   if (existing) {
-    // The same messageId again is a re-attach: answer from what the turn already produced.
+    // The same messageId again is a re-attach: answer from what the turn already produced,
+    // but only to the user and chat that started it.
+    if (existing.userId !== request.userId || existing.chatId !== request.chatId) {
+      logger.warn('Local agent re-attach refused for another user or chat', { streamId })
+      return Response.json({ error: 'This message id belongs to another turn' }, { status: 409 })
+    }
     await existing.legDone
     return replayLegResponse(existing, receiptChars(request))
   }
@@ -82,6 +87,7 @@ async function startChatTurn(
   const turn: LocalAgentTurn = {
     streamId,
     runId: generateId(),
+    userId: request.userId,
     chatId: request.chatId,
     workspaceId: request.workspaceId,
     model: localAgentModel(),

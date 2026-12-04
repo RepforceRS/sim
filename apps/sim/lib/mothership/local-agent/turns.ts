@@ -27,6 +27,8 @@ export interface LocalAgentTurn {
   streamId: string
   /** Stable across the turn's checkpoints. */
   runId: string
+  /** Who started the turn: only this user, in this chat, may re-attach to it. */
+  userId: string
   chatId?: string
   workspaceId?: string
   model: string

@@ -73,7 +73,7 @@ import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { closeRedisConnection } from '@/lib/core/config/redis'
 import { chatPubSub } from '@/lib/mothership/chat-status'
-import { registerLocalAgentHandler } from '@/lib/mothership/local-agent'
+import { LOCAL_AGENT_ORIGIN, registerLocalAgentHandler } from '@/lib/mothership/local-agent'
 import { handleLocalAgentRequest } from '@/lib/mothership/local-agent/router'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -340,6 +340,30 @@ describe('Chat served by the local Anthropic agent', () => {
     const toolResults = followUp[followUp.length - 1].content as Array<Record<string, unknown>>
     expect(toolResults[0]).toMatchObject({ tool_use_id: 'toolu_web_1', is_error: true })
     expect(result.toolCalls).toHaveLength(0)
+  })
+
+  it('refuses a re-attach to a turn under another user or chat, and replays it for its owner', async () => {
+    const { chatId } = await newChat()
+    anthropic.replies.push(message('end_turn', [{ type: 'text', text: 'Resposta privada.' }]))
+    const messageId = generateId()
+    const send = (body: Record<string, unknown>) =>
+      handleLocalAgentRequest(`${LOCAL_AGENT_ORIGIN}/api/mothership`, {
+        method: 'POST',
+        body: JSON.stringify({ message: 'Oi', messageId, workspaceId, mode: 'agent', ...body }),
+      })
+
+    const owner = await send({ userId, chatId })
+    expect(await owner.text()).toContain('Resposta privada.')
+
+    const otherUser = await send({ userId: generateId(), chatId })
+    expect(otherUser.status).toBe(409)
+    expect(await otherUser.text()).not.toContain('Resposta privada.')
+    const otherChat = await send({ userId, chatId: generateId() })
+    expect(otherChat.status).toBe(409)
+
+    const reattach = await send({ userId, chatId })
+    expect(await reattach.text()).toContain('Resposta privada.')
+    expect(anthropic.calls).toHaveLength(1)
   })
 
   it('fails the turn with a readable reason when the API key is rejected', async () => {
